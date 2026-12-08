@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HYPER PONG — Неоновый Пинг-Понг</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Ambient background glow -->
+    <div class="bg-orb bg-orb-left" aria-hidden="true"></div>
+    <div class="bg-orb bg-orb-right" aria-hidden="true"></div>
+
+    <!-- Top Scoreboard & Controls Header -->
+    <header class="hud-bar" aria-label="Табло и управление">
+      <div class="hud-player hud-player-left">
+        <div class="player-badge">
+          <span class="player-dot player-dot-p1"></span>
+          <span id="p1NameLabel" class="player-name">ИГРОК 1</span>
+        </div>
+        <div id="p1Pips" class="score-pips" aria-hidden="true"></div>
+      </div>
+
+      <div class="hud-center">
+        <div class="scoreboard">
+          <span id="p1Score" class="score-value score-p1">0</span>
+          <div class="score-divider">
+            <span class="score-colon">:</span>
+            <span id="matchMetaLabel" class="match-meta">ДО 7</span>
+          </div>
+          <span id="p2Score" class="score-value score-p2">0</span>
+        </div>
+
+        <div class="telemetry-strip">
+          <span class="telemetry-chip" title="Текущая серия отбитий">
+            <span class="telemetry-label">СЕРИЯ</span>
+            <span id="rallyValue" class="telemetry-num">0</span>
+          </span>
+          <span class="telemetry-chip" title="Скорость мяча">
+            <span class="telemetry-label">СКОРОСТЬ</span>
+            <span id="speedValue" class="telemetry-num">1.0x</span>
+          </span>
+          <span id="modeBadge" class="telemetry-chip telemetry-badge">КЛАССИКА</span>
+        </div>
+      </div>
+
+      <div class="hud-player hud-player-right">
+        <div class="player-badge">
+          <span id="p2NameLabel" class="player-name">ИИ · ПРОФИ</span>
+          <span class="player-dot player-dot-p2"></span>
+        </div>
+        <div id="p2Pips" class="score-pips" aria-hidden="true"></div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="soundToggleBtn" class="icon-btn" type="button" title="Звук (M)" aria-label="Переключить звук">
+          <svg id="soundOnIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="soundOffIcon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <button id="pauseBtn" class="icon-btn" type="button" title="Пауза (P / Esc)" aria-label="Пауза">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+        </button>
+
+        <button id="menuBtn" class="icon-btn" type="button" title="Главное меню" aria-label="Главное меню">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Arena Stage -->
+    <main class="arena-wrapper">
+      <div id="arenaFrame" class="arena-frame">
+        <canvas id="gameCanvas" aria-label="Игровое поле Пинг-Понг"></canvas>
+
+        <!-- Match Point / Banner Notification -->
+        <div id="arenaBanner" class="arena-banner hidden" aria-live="polite">МАТЧ-ПОЙНТ</div>
+
+        <!-- Start / Configuration Overlay -->
+        <section id="startOverlay" class="overlay-card" aria-label="Настройки матча">
+          <div class="brand-header">
+            <span class="brand-kicker">HTML5 CANVAS ARCADE</span>
+            <h1 class="brand-title">HYPER <span>PONG</span></h1>
+            <p class="brand-subtitle">
+              Физика подкрутки, реактивная арена, динамическая скорость и неоновые эффекты
+            </p>
+          </div>
+
+          <div class="config-grid">
+            <!-- Mode: 1P vs 2P -->
+            <div class="config-block">
+              <span class="config-label">Игроки</span>
+              <div class="segmented" role="group" aria-label="Режим игроков">
+                <button class="seg-btn active" type="button" data-players="1">1 Игрок (ИИ)</button>
+                <button class="seg-btn" type="button" data-players="2">2 Игрока</button>
+              </div>
+            </div>
+
+            <!-- AI Difficulty -->
+            <div id="difficultyBlock" class="config-block">
+              <span class="config-label">Сложность ИИ</span>
+              <div class="segmented" role="group" aria-label="Сложность бота">
+                <button class="seg-btn" type="button" data-diff="easy">Новичок</button>
+                <button class="seg-btn active" type="button" data-diff="medium">Профи</button>
+                <button class="seg-btn" type="button" data-diff="hard">Киборг</button>
+              </div>
+            </div>
+
+            <!-- Ruleset: Classic vs Arcade -->
+            <div class="config-block">
+              <span class="config-label">Правила</span>
+              <div class="segmented" role="group" aria-label="Тип игры">
+                <button class="seg-btn active" type="button" data-ruleset="classic">Классика</button>
+                <button class="seg-btn" type="button" data-ruleset="arcade">Аркада (Бонусы)</button>
+              </div>
+            </div>
+
+            <!-- Target Score -->
+            <div class="config-block">
+              <span class="config-label">Игра до очков</span>
+              <div class="segmented" role="group" aria-label="Очки до победы">
+                <button class="seg-btn" type="button" data-target="5">5</button>
+                <button class="seg-btn active" type="button" data-target="7">7</button>
+                <button class="seg-btn" type="button" data-target="11">11</button>
+                <button class="seg-btn" type="button" data-target="0">∞</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Input & FX quick toggles -->
+          <div class="toggles-row">
+            <label id="mouseToggleWrap" class="switch-pill">
+              <input id="mouseControlToggle" type="checkbox" checked />
+              <span class="switch-track"></span>
+              <span>Мышь / Тач для Игрока 1</span>
+            </label>
+            <label class="switch-pill">
+              <input id="fxIntensityToggle" type="checkbox" checked />
+              <span class="switch-track"></span>
+              <span>Макс. спецэффекты и тряска</span>
+            </label>
+          </div>
+
+          <!-- Controls Summary -->
+          <div class="controls-legend">
+            <div class="legend-item">
+              <span class="legend-dot p1"></span>
+              <span><strong>Игрок 1:</strong> <kbd>W</kbd> <kbd>S</kbd> (или <kbd>↑</kbd> <kbd>↓</kbd> в 1P / Мышь)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot p2"></span>
+              <span><strong>Игрок 2:</strong> <kbd>↑</kbd> <kbd>↓</kbd> · <strong>Рывок (буст):</strong> <kbd>Пробел</kbd> / <kbd>Enter</kbd></span>
+            </div>
+          </div>
+
+          <div class="records-strip">
+            <span>Рекорд серии: <strong id="bestRallyStat">0</strong></span>
+            <span>Макс. скорость: <strong id="bestSpeedStat">1.0x</strong></span>
+            <span>Побед: <strong id="totalWinsStat">0</strong></span>
+          </div>
+
+          <button id="startMatchBtn" class="primary-cta" type="button">
+            <span>НАЧАТЬ МАТЧ</span>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+          </button>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section id="pauseOverlay" class="overlay-card overlay-compact hidden" aria-label="Пауза">
+          <span class="brand-kicker">ИГРА ПРИОСТАНОВЛЕНА</span>
+          <h2 class="overlay-heading">ПАУЗА</h2>
+          <p class="pause-hint">Двигайте ракетку при ударе, чтобы придать мячу кручение. <kbd>Пробел</kbd> — импульсный рывок!</p>
+          <div class="overlay-buttons">
+            <button id="resumeBtn" class="primary-cta" type="button">ПРОДОЛЖИТЬ</button>
+            <button id="restartPauseBtn" class="secondary-btn" type="button">ЗАНОВО</button>
+            <button id="backToMenuBtn" class="ghost-btn" type="button">В МЕНЮ</button>
+          </div>
+        </section>
+
+        <!-- Victory Overlay -->
+        <section id="victoryOverlay" class="overlay-card overlay-compact hidden" aria-label="Итоги матча">
+          <span id="victoryKicker" class="brand-kicker">МАТЧ ЗАВЕРШЕН</span>
+          <h2 id="victoryTitle" class="overlay-heading">ПОБЕДА ИГРОКА 1!</h2>
+          <div id="victoryScoreLine" class="victory-score">7 : 4</div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Всего ударов</span>
+              <strong id="statHits" class="stat-val">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Макс. серия</span>
+              <strong id="statMaxRally" class="stat-val">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Пик скорости</span>
+              <strong id="statMaxSpeed" class="stat-val">1.0x</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Длительность</span>
+              <strong id="statDuration" class="stat-val">0:00</strong>
+            </div>
+          </div>
+
+          <div class="overlay-buttons">
+            <button id="rematchBtn" class="primary-cta" type="button">РЕВАНШ</button>
+            <button id="victoryMenuBtn" class="secondary-btn" type="button">В МЕНЮ</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Bottom Micro Footer -->
+    <footer class="bottom-hint">
+      <span><kbd>W</kbd>/<kbd>S</kbd> или <kbd>↑</kbd>/<kbd>↓</kbd> — движение</span>
+      <span><kbd>Пробел</kbd> — ударный рывок (перезарядка 2.5с)</span>
+      <span><kbd>P</kbd> / <kbd>Esc</kbd> — пауза</span>
+      <span><kbd>R</kbd> — быстрый рестарт</span>
+      <span><kbd>M</kbd> — звук</span>
+    </footer>
+  </div>
+
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/effects.js"></script>
+  <script defer src="js/ai.js"></script>
+  <script defer src="js/game.js"></script>
+</body>
+</html>
